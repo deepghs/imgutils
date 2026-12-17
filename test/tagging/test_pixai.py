@@ -171,3 +171,24 @@ class TestTaggingPixAI:
         assert logits.shape == (13461,)
         assert isinstance(prediction, np.ndarray)
         assert prediction.shape == (13461,)
+
+    def test_pixai_tags_v1_0(self):
+        from hfutils.operate import get_hf_client
+
+        if not get_hf_client().file_exists(
+                repo_id='deepghs/pixai-tagger-v1.0-onnx', repo_type='model', filename='model.onnx'):
+            pytest.skip('deepghs/pixai-tagger-v1.0-onnx has not been uploaded yet.')
+
+        general, style, copyright, character, meta, rating, embedding = get_pixai_tags(
+            get_testfile('6125785.jpg'),
+            model_name='v1.0',
+            fmt=('general', 'style', 'copyright', 'character', 'meta', 'rating', 'embedding'),
+        )
+
+        assert general['1girl'] >= 0.95
+        assert character['hu_tao_(genshin_impact)'] >= 0.95
+        assert copyright['genshin_impact'] >= 0.95
+        assert 'rating:g' in rating
+        assert isinstance(style, dict)
+        assert isinstance(meta, dict)
+        assert embedding.shape == (1024,)

@@ -4,29 +4,46 @@ import pandas as pd
 from ditk import logging
 from hfutils.operate import get_hf_client
 from tqdm import tqdm
-from waifuc.utils import srequest
-
-from zoo.wd14.tags import _get_tag_by_name, _db_session
 
 _CATEGORY_MAPS = {
     'general': 0,
+    'style': 1,
+    'copyright': 3,
     'character': 4,
+    'meta': 5,
+    'rating': 9,
+}
+
+_RATING_TAG_IDS = {
+    'g': 9999999,
+    's': 9999998,
+    'q': 9999997,
+    'e': 9999996,
 }
 
 
 @lru_cache()
 def _get_rating_count_by_name(tag_name: str):
+    from waifuc.utils import srequest
+    from zoo.wd14.tags import _db_session
+
     session = _db_session()
     logging.info(f'Getting count for {tag_name!r} ...')
-    vs = srequest(
-        session, 'GET', f'https://danbooru.donmai.us/counts/posts.json',
-        params={'tags': f'rating:{tag_name}'}
-    ).json()
-    logging.info(f'Result of {tag_name!r}: {vs!r}')
-    return vs['counts']['posts']
+    try:
+        vs = srequest(
+            session, 'GET', 'https://danbooru.donmai.us/counts/posts.json',
+            params={'tags': f'rating:{tag_name}'}
+        ).json()
+        logging.info(f'Result of {tag_name!r}: {vs!r}')
+        return vs['counts']['posts']
+    except Exception as err:
+        logging.warning(f'Unable to query post count for rating:{tag_name}: {err!r}')
+        return -1
 
 
 def load_tags(df_src_tags: pd.DataFrame):
+    from zoo.wd14.tags import _get_tag_by_name
+
     hf_client = get_hf_client()
     df_p_tags = pd.read_csv(hf_client.hf_hub_download(
         repo_id='deepghs/site_tags',
@@ -59,6 +76,12 @@ def load_tags(df_src_tags: pd.DataFrame):
                     logging.warning(f'Category not match for tag {tag_name!r}, '
                                     f'replace category {category!r} --> {tag_info["category"]!r}')
                     category = tag_info['category']
+        elif category == 9:
+            rating_name = tag_name.split(':', maxsplit=1)[-1].split('_', maxsplit=1)[-1]
+            rating_alias = {'general': 'g', 'sensitive': 's', 'questionable': 'q', 'explicit': 'e'}.get(
+                rating_name, rating_name)
+            tag_id = _RATING_TAG_IDS.get(rating_alias, -1)
+            count = _get_rating_count_by_name(rating_alias)
         else:
             logging.warning(f'Unknown tag {tag_name!r} ...')
             tag_id = -1
