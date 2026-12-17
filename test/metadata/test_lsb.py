@@ -1,9 +1,13 @@
+import os
+
 import pytest
 from PIL.PngImagePlugin import PngInfo
 from hbutils.testing import isolated_directory
 
 from imgutils.metadata import read_lsb_metadata, LSBReadError, read_lsb_raw_bytes, write_lsb_raw_bytes, \
     write_lsb_metadata
+from imgutils.metadata.lsb import write as lsb_write
+from imgutils.metadata.lsb.bch import bch_encode
 from ..testings import get_testfile
 
 
@@ -269,3 +273,26 @@ class TestMetadataLSB:
         with isolated_directory():
             image.save('image.png')
             assert read_lsb_raw_bytes('image.png') == random_1000_bytes
+
+    def test_bch_encode_fallback_matches_bchlib(self):
+        bchlib = pytest.importorskip('bchlib')
+        encoder = bchlib.BCH(16, prim_poly=17475)
+        for size in (0, 1, 16, 255, 2019, 4096):
+            data = bytearray(os.urandom(size))
+            assert bch_encode(data, 16, 17475) == bytearray(encoder.encode(data))
+
+    def test_write_lsb_metadata_without_bchlib(self, nai3_clear_file, metadata_expected, monkeypatch):
+        import numpy as np
+        from PIL import Image
+
+        rgb = np.array(Image.open(nai3_clear_file).convert('RGB'))
+        w, h = Image.open(nai3_clear_file).size
+        native_fec = lsb_write.fec_encode(bytearray(rgb.tobytes()), w, h) if lsb_write.bchlib is not None else None
+
+        monkeypatch.setattr(lsb_write, 'bchlib', None)
+        fallback_fec = lsb_write.fec_encode(bytearray(rgb.tobytes()), w, h)
+        if native_fec is not None:
+            assert fallback_fec == native_fec
+
+        image = write_lsb_metadata(nai3_clear_file, metadata_expected)
+        assert read_lsb_metadata(image) == metadata_expected
