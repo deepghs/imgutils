@@ -14,6 +14,10 @@ Overview:
     this to the "toaru_kagaku_no_railgun" (A Certain Scientific Railgun) IP. All IP names follow
     Danbooru-style tag conventions for consistency with existing anime tagging systems.
 
+    Supported models include ``v0.9`` (13,461 tags across ``general`` and ``character``) and
+    ``v1.0`` (30,877 tags across ``general``, ``style``, ``copyright``, ``character``, ``meta``
+    and ``rating``).
+
     Example::
         >>> from imgutils.tagging.pixai import get_pixai_tags
         >>> # Get tags with default thresholds
@@ -21,6 +25,12 @@ Overview:
         >>> general_tags, character_tags = result
         >>> print("General tags:", general_tags)
         >>> print("Character tags:", character_tags)
+
+        >>> # Use PixAI tagger v1.0 (returns general, style, copyright, character, meta, rating)
+        >>> general, style, copyright, character, meta, rating = get_pixai_tags(
+        ...     'path/to/anime_image.jpg', model_name='v1.0')
+        >>> print("Character tags:", character)
+        >>> print("Copyright tags:", copyright)
 
         >>> # Get all tags in a single dictionary
         >>> all_tags = get_pixai_tags('path/to/image.jpg', fmt='tag')
@@ -220,7 +230,8 @@ def get_pixai_tags(image: ImageTyping, model_name: str = 'v0.9',
 
     :param image: The input image to analyze (file path, PIL Image, numpy array, etc.)
     :type image: ImageTyping
-    :param model_name: Name or repository ID of the PixAI tagger model to use
+    :param model_name: Name or repository ID of the PixAI tagger model to use (e.g. ``'v0.9'`` or ``'v1.0'``).
+                       Defaults to ``'v0.9'``.
     :type model_name: str
     :param thresholds: Confidence threshold values. Can be a single float applied to all
                       categories, or a dictionary mapping category IDs/names to specific thresholds
@@ -251,7 +262,13 @@ def get_pixai_tags(image: ImageTyping, model_name: str = 'v0.9',
           (ascending), representing the most likely anime/game series in the image
 
         Default category thresholds are used if not specified. These vary by model and category
-        but typically range from 0.35 to 0.5.
+        (e.g. 0.35/0.85 for general/character in ``v0.9``, and 0.15 to 0.41 across the six
+        categories in ``v1.0``).
+
+        For ``v1.0``, the available categories are ``general``, ``style``, ``copyright``,
+        ``character``, ``meta`` and ``rating``. Unlike ``v0.9``, ``v1.0`` does not ship a
+        character-to-IP mapping file, so ``copyright`` tags should be used directly for
+        series identification.
 
         You can extract embedding of the given image with the following code
 
