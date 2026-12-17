@@ -17,12 +17,16 @@ import json
 from typing import Union, Any
 
 # BCH error correction
-import bchlib
+try:
+    import bchlib
+except ImportError:  # pragma: no cover
+    bchlib = None
 import numpy as np
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 from ...data import load_image, ImageTyping
+from .bch import bch_encode
 
 correctable_bits = 16
 block_length = 2019
@@ -129,9 +133,11 @@ def fec_encode(data_bytes, w, h):
     :return: FEC encoded data
     :rtype: bytes
     """
-    # noinspection PyArgumentList
-    encoder = bchlib.BCH(16, prim_poly=17475)
-    chunks = [bytearray(encoder.encode(pad(x))) for x in split_byte_ranges(data_bytes, 2019, w, h)[0]]
+    encoder = bchlib.BCH(16, prim_poly=17475) if bchlib is not None else None
+    chunks = [
+        bytearray(encoder.encode(pad(x))) if encoder is not None else bch_encode(pad(x), 16, 17475)
+        for x in split_byte_ranges(data_bytes, 2019, w, h)[0]
+    ]
     return b''.join(chunks)
 
 

@@ -762,7 +762,10 @@ class PillowRescale:
         :return: String representation
         :rtype: str
         """
-        return f'{self.__class__.__name__}(rescale_factor={self.rescale_factor!r})'
+        factor_str = np.format_float_positional(self.rescale_factor, unique=True, trim='-')
+        if '.' not in factor_str and 'e' not in factor_str:
+            factor_str += '.0'
+        return f'{self.__class__.__name__}(rescale_factor={factor_str})'
 
 
 @register_pillow_transform('rescale')
